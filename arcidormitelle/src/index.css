@@ -1,0 +1,211 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Lora', Georgia, serif;
+  --font-display: 'Lora', Georgia, serif;
+  --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --color-milk: #FBF8F3;
+  --color-latte: #F3EADF;
+  --color-espresso: #3B2A22;
+  --color-mocha: #8A6249;
+  --color-caramel: #D49A5A;
+  --color-line: #EBE1D4;
+
+  --color-tag-green: #E3EAD3;
+  --color-tag-yellow: #F6E3C2;
+  --color-tag-red: #F3D6CC;
+  --color-tag-mocha: #EADCCB;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Lora', Georgia, serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'DM Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --color-milk: #FBF8F3;
+    --color-latte: #F3EADF;
+    --color-white: #FFFFFF;
+    --color-espresso: #3B2A22;
+    --color-mocha: #8A6249;
+    --color-caramel: #D49A5A;
+    --color-line: #EBE1D4;
+    --color-tag-green: #E3EAD3;
+    --color-tag-yellow: #F6E3C2;
+    --color-tag-red: #F3D6CC;
+    --color-tag-mocha: #EADCCB;
+  }
+
+  html,
+  body {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    color: var(--color-espresso);
+    background-color: var(--color-milk);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display, .font-serif {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  @media (max-width: 640px) {
+    input:not([type='range']):not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+@layer components {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .res-card {
+    background-color: var(--color-white);
+    border: 1px solid var(--color-line);
+    border-radius: 16px;
+  }
+
+  .res-btn-primary {
+    background-color: var(--color-espresso);
+    color: var(--color-white);
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background-color 150ms ease;
+  }
+  .res-btn-primary:hover {
+    background-color: #2D201A;
+  }
+
+  .res-btn-highlight {
+    background-color: var(--color-caramel);
+    color: var(--color-espresso);
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background-color 150ms ease;
+  }
+  .res-btn-highlight:hover {
+    background-color: #C78A49;
+  }
+
+  .res-btn-secondary {
+    background-color: var(--color-white);
+    color: var(--color-espresso);
+    border: 1px solid var(--color-line);
+    border-radius: 10px;
+    font-weight: 500;
+    transition: background-color 150ms ease;
+  }
+  .res-btn-secondary:hover {
+    background-color: var(--color-latte);
+  }
+}
+
+.bg-ui-canvas {
+  background-color: #FBF8F3;
+}
+
+.bg-ui-hero {
+  background-color: #FBF8F3;
+}
+
+.bg-ui-inquire-band {
+  background-color: #F3EADF;
+}
+
+/* Keep Leaflet controls neatly bounded under sticky top bars */
+.leaflet-container {
+  font-family: var(--font-body);
+  z-index: 10;
+}
+
+.leaflet-pane,
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 10 !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 16px;
+  border: 1px solid #EBE1D4;
+  box-shadow: 0 4px 16px rgba(59, 42, 34, 0.08);
+}
+
+@keyframes resIntroRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes resTapPulse {
+  0%, 100% {
+    opacity: 0.72;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0);
+  }
+}
+
+.res-intro-rise {
+  animation: resIntroRise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.res-intro-rise-delay-1 {
+  animation: resIntroRise 560ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+
+.res-intro-rise-delay-2 {
+  animation: resIntroRise 560ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
+}
+
+.res-intro-pulse {
+  animation: resTapPulse 2.1s ease-in-out infinite;
+}
+
+.res-intro-overlay {
+  transition: opacity 360ms cubic-bezier(0.22, 1, 0.36, 1), transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.res-intro-overlay-closing {
+  opacity: 0;
+  transform: translate3d(0, -14px, 0) scale(1.02);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .res-intro-rise,
+  .res-intro-rise-delay-1,
+  .res-intro-rise-delay-2,
+  .res-intro-pulse {
+    animation: none;
+  }
+  .res-intro-overlay {
+    transition: none;
+  }
+}

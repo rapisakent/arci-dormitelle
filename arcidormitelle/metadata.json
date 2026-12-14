@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Remix Remix Remix Remix Arci\u0027s Dormitory — Residence \u0026 Management Suite",
+  "description": "Browse studio-type apartments and boarding house rooms with interactive map locations, book viewing appointments and service inquiries, and manage reservations, leases, billing, and notifications in a separate Admin Console.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

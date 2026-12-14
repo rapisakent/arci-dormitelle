@@ -1,0 +1,1219 @@
+PROJECT DEVELOPMENT PLAN
+Boarding House / Dormitory Rental Manager
+Two web applications, one Supabase database
+Unified Web Development and Database Final Project
+Next.js  |  Supabase (PostgreSQL, Auth, RLS)  |  GitHub  |  Vercel
+Item	Detail
+Tenant Portal	Google or email sign-up and login for tenants
+Admin Console	Email and password login only, admin accounts provisioned by the owner
+Database	9 normalized (3NF) tables, 1 M:N junction (room_utilities), RLS on all tables
+Prepared by	[Student name]
+Course / Section	[Course codes] / [Section]
+Version / Date	1.0  |  December 10, 2026
+ 
+Table of Contents
+1. Project Overview	1
+1.1 Problem statement	1
+1.2 Solution summary	1
+1.3 Objectives	1
+1.4 Scope	1
+2. Stakeholders, Roles and Real-World Workflow	1
+2.1 End-to-end workflow	1
+2.2 Optional real-world partner	1
+3. System Architecture	1
+3.1 Logical architecture	1
+3.2 Why two apps, one database	1
+3.3 Technology stack	1
+3.4 Repository layout (monorepo)	1
+3.5 Environment variables	1
+4. Authentication and Authorization Design	1
+4.1 Access matrix	1
+4.2 Tenant flows	1
+4.3 Admin flow and provisioning	1
+4.4 Defense in depth: four layers of role enforcement	1
+4.5 Supabase dashboard configuration checklist	1
+5. Functional Requirements	1
+5.1 Admin Console modules	1
+5.2 Tenant Portal modules	1
+5.3 KPI dashboard (Admin Console)	1
+5.4 Cross-cutting UX requirements	1
+6. Database Design (Chapter 2)	1
+6.1 Entities	1
+6.2 Relationships and cardinality	1
+6.3 Business rules	1
+6.4 Crow's Foot ERD	1
+7. Normalization Proof (UNF to 3NF)	1
+7.1 Unnormalized form (UNF)	1
+7.2 First normal form (1NF): atomic values, no repeating groups	1
+7.3 Second normal form (2NF): no partial dependencies	1
+7.4 Third normal form (3NF): no transitive dependencies	1
+7.5 Deliberate design decisions to defend	1
+8. Data Dictionary	1
+9. Row Level Security and Security Plan	1
+9.1 Policy matrix	1
+9.2 Design notes to explain in the defense	1
+9.3 Threats and mitigations	1
+9.4 Verification queries	1
+10. Advanced SQL Objects	1
+11. UI/UX and Page Map	1
+11.1 Tenant Portal routes	1
+11.2 Admin Console routes	1
+11.3 Design guidelines	1
+12. Implementation Roadmap	1
+12.1 Suggested commit plan (24 meaningful commits)	1
+13. Testing Plan	1
+14. Deployment Guide	1
+14.1 GitHub	1
+14.2 Supabase	1
+14.3 Vercel (two projects, one repository)	1
+15. Documentation Plan	1
+16. Defense Preparation and Academic Integrity	1
+16.1 Likely questions	1
+16.2 Live-modification drills to practice	1
+17. Rubric Compliance Matrix	1
+17.1 Part A: Web Development (100 points)	1
+17.2 Part B: Database (100 points)	1
+18. Risks and Mitigations	1
+19. Final Pre-Submission Checklist	1
+Appendix A: Complete schema.sql	1
+Appendix B: DBML for the Crow's Foot ERD	1
+Appendix C: Seed Data Outline and .env.example	1
+
+If the table is empty, right-click it in Word and choose Update Field.
+1. Project Overview
+The Boarding House / Dormitory Rental Manager replaces the notebooks, chat threads and payment screenshots that small boarding houses and dormitories typically rely on. It manages rooms, tenants, leases, monthly billing, payments and maintenance requests in one system, and it is delivered as two separate web applications that share one Supabase project.
+1.1 Problem statement
+•	Owners track room occupancy, rent due dates and deposits manually, so overdue balances and expiring leases are discovered late.
+•	Tenants have no single place to see what they owe, what they already paid, or the status of a repair request.
+•	Maintenance complaints arrive by chat and are forgotten; there is no history per room.
+•	Utility inclusions (WiFi, water, aircon, laundry) differ per room, which makes billing error-prone.
+1.2 Solution summary
+Application	Audience	Purpose	Sign-in methods
+Tenant Portal
+(Next.js, own Vercel project)	Tenants / boarders	Browse rooms, view own lease, invoices and payments, file and track maintenance tickets, manage own profile.	Google OR email + password. Self-registration allowed.
+Admin Console
+(Next.js, own Vercel project)	Owner / caretaker	Manage rooms, utilities, tenants, leases, invoices, payments and tickets; see KPI dashboard.	Email + password ONLY. No Google, no public sign-up.
+Supabase project
+(single, shared)	Both apps	PostgreSQL (9 tables, views, triggers), Auth, Row Level Security.	Auth providers: Email, Google.
+
+1.3 Objectives
+1.	Design and implement a normalized (3NF) PostgreSQL schema with 9 tables and one true M:N junction table (room_utilities).
+2.	Enforce security in the database (Row Level Security), not only in the interface, so the two apps are safe even if a client is modified.
+3.	Deliver complete CRUD, search/filter and a database-powered KPI dashboard in the Admin Console, and a clean self-service experience in the Tenant Portal.
+4.	Ship through a professional workflow: GitHub (15+ meaningful commits), two Vercel production deployments, documented environment variables.
+5.	Produce book-bound documentation, a crisp Crow's Foot ERD and be able to defend every file, query and policy live.
+1.4 Scope
+In scope	Out of scope (documented as future work)
+Rooms, utilities and room-utility assignment
+Tenant registration and onboarding
+Leases (create, activate, end, cancel)
+Monthly invoice generation and manual payment recording (cash, GCash, bank transfer)
+Maintenance ticket workflow
+KPI dashboard, search and filters
+Role separation: admin vs tenant	Online payment gateway integration
+SMS / email reminders
+Contract e-signature and PDF generation
+Storing government ID scans or any confidential personal documents
+Multi-property / multi-branch support
+
+Privacy rule from the project guide
+Never load real tenant data, IDs or financial records into the student Supabase project. All demonstration data must be anonymized or realistic mock data (e.g. “Tenant 01”, rooms “101–305”).
+2. Stakeholders, Roles and Real-World Workflow
+Role	Who	Stored as	Key permissions
+Administrator	Boarding-house owner or caretaker	profiles.role = 'admin'	Full management of rooms, utilities, leases, invoices, payments and tickets; read all tenants; see KPI dashboard.
+Tenant (standard user)	Boarder or dorm resident	profiles.role = 'user'	Read own profile, lease, invoices, payments; read available rooms; create, edit, and cancel own open maintenance tickets; edit own profile.
+
+2.1 End-to-end workflow
+1.	Admin sets up rooms, rates, capacity and the utilities available (WiFi, water, aircon, laundry), and marks which are included per room.
+2.	Tenant registers in the Tenant Portal with Google or email, then completes onboarding (phone, school/workplace, emergency contact).
+3.	Admin finds the tenant in the Admin Console and creates a lease for a room (dates, rent, deposit). The capacity trigger prevents overbooking. Admin sets the lease to active.
+4.	At the start of each month the Admin runs “Generate invoices”. One invoice per active lease is created (rent + extra utility fees). Running it twice never duplicates.
+5.	Tenant sees the invoice and balance. Payment is made in person or via GCash/bank; the Admin records the payment. The view recalculates status: unpaid, partial, paid or overdue.
+6.	Tenant reports a problem (e.g. leaking faucet) as a ticket. Admin moves it through open, in progress, resolved, closed and adds notes.
+7.	When the lease ends, Admin sets it to ended; the room frees up automatically because occupancy is calculated, not stored.
+2.2 Optional real-world partner
+A partner is optional and carries no grade penalty. If you work with a real boarding house, document their workflow in Chapter 1.6 and Appendix B, anonymize all data, and attach their signed feedback in Appendix E. Replace the sample room numbers, rates and utilities in this plan with the partner's real structure (rates and rules only, never real tenant data).
+3. System Architecture
+3.1 Logical architecture
+   Tenant (browser)                          Admin (browser)
+          |                                          |
+ +--------------------+                    +----------------------+
+ |   TENANT PORTAL    |                    |    ADMIN CONSOLE     |
+ | Next.js / Vercel   |                    |  Next.js / Vercel    |
+ | Google OR email    |                    |  Email + password    |
+ +---------+----------+                    +----------+-----------+
+           \                                          /
+            \--- supabase-js + ANON key (HTTPS) ----/
+                              |
+                +-------------+--------------+
+                |    ONE SUPABASE PROJECT    |
+                |  Auth  (Email + Google)    |
+                |  PostgreSQL: 9 tables      |
+                |  Views, Triggers, Functions|
+                |  Row Level Security (RLS)  |
+                +----------------------------+
+
+3.2 Why two apps, one database
+•	Smaller attack surface. The Admin Console has no registration page and no Google button; the Tenant Portal contains no admin screens or admin code.
+•	Independent deployment. Each app has its own Vercel project, URL and environment variables, so a change to the tenant UI cannot break the admin tools.
+•	Single source of truth. Both apps read and write the same Supabase tables, so a payment recorded by an admin is instantly visible to the tenant.
+•	Security lives in the database. Because RLS and role checks are enforced by PostgreSQL, neither app is trusted to enforce permissions on its own.
+3.3 Technology stack
+Layer	Choice	Notes
+Frontend (both apps)	Next.js (App Router) + TypeScript	Server-side session handling with @supabase/ssr; middleware for route protection.
+Styling / UI	Tailwind CSS + shadcn/ui	Responsive from 375 px to 1280 px+; accessible dialogs for delete confirmation.
+Forms & validation	React Hook Form + Zod	Client-side validation mirrors the database CHECK constraints.
+Database / Auth	Supabase (PostgreSQL, Auth, RLS)	Single project; Google provider + email provider enabled.
+Source control	GitHub monorepo	One repository, two apps, 15+ incremental commits.
+Hosting	Vercel (2 projects)	Same repo, different Root Directory per project.
+Design tools	dbdiagram.io (ERD), Figma/paper (wireframes)	ERD exported at 300 DPI / 3x scale.
+
+3.4 Repository layout (monorepo)
+boarding-house-manager/
+|-- apps/
+|   |-- tenant-portal/        Next.js app  (local port 3000)
+|   |   |-- src/app/(public)/ login, register, auth/callback
+|   |   |-- src/app/(portal)/ dashboard, rooms, my-lease, invoices, tickets, profile
+|   |   |-- src/lib/supabase/ client.ts, server.ts, middleware.ts
+|   |   +-- middleware.ts
+|   +-- admin-console/        Next.js app  (local port 3001)
+|       |-- src/app/login/    email + password form only
+|       |-- src/app/(admin)/  dashboard, rooms, utilities, tenants, leases,
+|       |                     invoices, payments, tickets
+|       |-- src/lib/supabase/ client.ts, server.ts, middleware.ts
+|       +-- middleware.ts
+|-- supabase/
+|   |-- schema.sql            full script (also Appendix A)
+|   +-- seed.sql              anonymized mock data
+|-- docs/                     ERD (png/svg), screenshots, wireframes
+|-- .gitignore                node_modules, .next, .env*, !.env.example
++-- README.md
+
+Both apps are created with the same stack so the same patterns can be reused. Keep the small lib/supabase helper duplicated in each app instead of building a shared package; it keeps the monorepo simple and each Vercel project self-contained.
+Confirm with your instructor in Phase 1
+The guide mentions a single live Vercel URL. Two deployments from one repository is the clearest way to satisfy “separate systems”, but ask for approval during topic approval and list both URLs in the README and Appendix C.
+3.5 Environment variables
+Variable	Tenant Portal	Admin Console	Notes
+NEXT_PUBLIC_SUPABASE_URL	Yes	Yes	Same value in both apps. Public by design.
+NEXT_PUBLIC_SUPABASE_ANON_KEY	Yes	Yes	Publishable key; safe in the browser only because RLS is enabled on every table.
+NEXT_PUBLIC_SITE_URL	Tenant URL	Admin URL	Used to build OAuth / password-reset redirect URLs.
+SUPABASE_SERVICE_ROLE_KEY	NEVER	NEVER	Not used anywhere. All admin work runs through RLS using the admin's own session.
+
+Local values go in .env.local inside each app (git-ignored). Commit a .env.example with placeholder values. In production, set the variables in each Vercel project's Settings, never in code.
+4. Authentication and Authorization Design
+4.1 Access matrix
+Actor	App	Create account	Log in with	Role assigned
+Tenant	Tenant Portal	Yes: Google or email + password (email confirmation on)	Google OR email + password	'user' (automatic, by trigger)
+Admin	Admin Console	No. No sign-up page exists. Accounts are provisioned by the owner in the Supabase Dashboard.	Email + password only	'admin' (set once by SQL)
+Anonymous visitor	Either	No access to data; RLS returns nothing to the anon role	None	None
+
+4.2 Tenant flows
+1.	Google: user presses “Continue with Google”, the app calls signInWithOAuth with redirectTo = /auth/callback, Google authenticates, Supabase redirects back with a code, and the callback route exchanges it for a session.
+2.	Email: user submits full name, email and password to signUp (full_name stored in user metadata), confirms the email link, then logs in with signInWithPassword.
+3.	In both cases the database trigger handle_new_user creates the profiles row with role 'user'. The name comes from metadata (full_name, or Google's name), with the email prefix as a last resort.
+4.	First login redirects to /onboarding until a tenants row exists (phone, school/workplace, emergency contact). Then the tenant lands on the dashboard.
+// tenant-portal: Google button (client component)
+await supabase.auth.signInWithOAuth({
+  provider: 'google',
+  options: { redirectTo: window.location.origin + '/auth/callback' },
+});
+
+4.3 Admin flow and provisioning
+1.	The Admin Console has a single /login page with email and password. There is no register link, no Google button and no password-reveal of whether an email exists.
+2.	After sign-in, middleware loads the user's profile. If role is not 'admin', the session is signed out immediately and the user is told they are not authorized.
+3.	Provisioning: the owner creates the user in Supabase Dashboard, Authentication, Users, “Add user” (email + password, auto-confirm). Then runs one SQL statement to set role = 'admin' (see schema.sql section 7). Because the trigger always assigns 'user', nobody can become admin by registering.
+4.	Password resets for admins use the email reset flow with the admin URL in the redirect allow-list.
+// admin-console/middleware.ts (simplified)
+const { data: { user } } = await supabase.auth.getUser();
+if (!user) return NextResponse.redirect(new URL('/login', request.url));
+ 
+const { data: profile } = await supabase
+  .from('profiles').select('role').eq('id', user.id).single();
+ 
+if (profile?.role !== 'admin') {
+  await supabase.auth.signOut();
+  return NextResponse.redirect(new URL('/login?error=not_authorized', request.url));
+}
+
+4.4 Defense in depth: four layers of role enforcement
+Layer	What it does	Protects against
+1. Separate apps	Admin screens exist only in the Admin Console build.	Tenants stumbling onto admin pages; shrinks code exposed to the public.
+2. Middleware route guards	Redirects unauthenticated users; signs out non-admins in the admin app; shows a “use the Admin Console” notice to admins who open the tenant app.	Wrong-role navigation.
+3. Row Level Security	Every table has policies using auth.uid(), my_tenant_id() and is_admin().	Direct API calls, modified clients, leaked anon key.
+4. Email-session check in is_admin()	Admin rights require profiles.role = 'admin' AND an email/password session (JWT app_metadata provider = 'email').	An admin identity ever being used through Google sign-in.
+
+Verify during testing
+Decode a real JWT from an email/password login and confirm app_metadata.provider is “email”; do the same for a Google login to confirm it differs. If your project's claims differ, adjust is_admin() accordingly and document the finding. Never use user_metadata for authorization because users can edit it themselves.
+
+4.5 Supabase dashboard configuration checklist
+#	Setting (Dashboard path)	Value
+1	Authentication, Providers, Email	Enabled. “Confirm email” on for production. Minimum password length 8+.
+2	Authentication, Providers, Google	Enabled. Paste Client ID and Secret from Google Cloud Console (OAuth client of type Web application).
+3	Google Cloud Console, Authorized redirect URI	https://<project-ref>.supabase.co/auth/v1/callback (copy exact value shown in the Supabase Google provider panel).
+4	Authentication, URL Configuration, Site URL	Tenant Portal production URL.
+5	Authentication, URL Configuration, Redirect URLs	<tenant-url>/**, <admin-url>/**, http://localhost:3000/**, http://localhost:3001/**
+6	Authentication, Emails / SMTP	Supabase's built-in email sender is rate-limited and meant for testing. Configure a custom SMTP provider before the live defense, or use pre-confirmed demo accounts.
+7	Database, Tables	Confirm RLS badge is on for all 9 tables (also run the verification query in Section 9.4).
+
+5. Functional Requirements
+5.1 Admin Console modules
+Module	Create	Read	Update	Delete	Search / filter
+Rooms	New room with rate, capacity, floor, type	List and detail with live occupancy	Edit details, set status (operational / maintenance / closed)	Delete with confirmation; blocked if leases exist (RESTRICT) with a friendly message	Keyword: room number. Filters: status, type, floor, availability
+Utilities and room assignment	Add utility; assign to a room (included or extra fee)	Utility list; per-room utility list	Edit description; toggle included / fee	Remove utility from room; delete unused utility	Keyword: name
+Tenants	(Self-registered)	List with current room and lease status; detail with history	Edit contact and emergency details	Delete only when no leases exist	Keyword: name, email, phone. Filter: has active lease yes/no
+Leases	New lease: tenant, room, dates, rent (defaults to room rate), deposit	List and detail	Activate, end, cancel; edit dates / rent	Delete pending or cancelled leases	Keyword: tenant name, room. Filters: status, date range
+Invoices	“Generate monthly invoices” (bulk, idempotent); manual invoice	List with computed balance and payment status	Edit notes / due date; void	Delete only if no payments (else void)	Keyword: invoice number, tenant. Filters: payment status, billing month
+Payments	Record payment against an invoice	List and per-invoice history	Correct amount / reference	Delete mistaken entry with confirmation	Keyword: reference no. Filters: method, date range
+Maintenance tickets	(Raised by tenants)	Queue sorted by priority	Change status, add admin notes, set resolved date	Delete spam or duplicate tickets	Keyword: title. Filters: status, priority, category, room
+
+5.2 Tenant Portal modules
+Module	What the tenant can do	CRUD coverage
+Registration / login	Google or email sign-up, login, logout, password reset, onboarding form	Create (account, tenant profile)
+Profile	View and edit name, phone, school/workplace, emergency contact. Cannot change role or email.	Read, Update
+Rooms	Browse operational rooms with rate, type, capacity, utilities included; search by keyword; filter by type and price range	Read
+My lease	See current and past leases, room, dates, rent, deposit, status	Read
+Invoices and payments	See every invoice with paid amount, balance and status (unpaid, partial, paid, overdue); view payment history	Read
+Maintenance tickets	Create a ticket for the room they actively rent; view own tickets and status; edit or cancel while still open	Create, Read, Update, Delete
+Dashboard	Current balance, next due date, days left on lease, open ticket count	Read (from views / queries)
+
+5.3 KPI dashboard (Admin Console)
+All KPIs come from the SQL view v_dashboard_kpis and v_invoice_balances, so the numbers are real, current and verifiable in the SQL Editor during the defense.
+KPI card	Source column	Meaning
+Occupancy	active_leases / total_beds	Share of beds currently occupied
+Active leases	active_leases	Tenants currently renting
+Leases expiring in 30 days	leases_expiring_30d	Renewal follow-ups
+Outstanding balance	outstanding_balance	Unpaid rent across unpaid, partial and overdue invoices
+Overdue invoices	overdue_invoices	Past due date with a balance
+Collected this month	collected_this_month	Sum of payments since the 1st
+Open tickets	open_tickets	Open plus in-progress maintenance requests
+Optional chart: monthly collected revenue for the last six months (group payments by month).
+5.4 Cross-cutting UX requirements
+•	Validation: every form validated with Zod before submit; messages shown inline. Rules mirror the SQL CHECK constraints (positive rates, end date after start date, valid enums).
+•	Loading and error states: skeletons or spinners on every list and form; a visible error banner with the database message translated into plain language (for example “This room has leases and cannot be deleted”).
+•	Delete confirmation: a dialog naming the record (“Delete room 204?”) before any DELETE.
+•	Success feedback: toast after each create, update or delete.
+•	Role-appropriate navigation: the navigation bar only shows links the current app and role can use.
+•	Responsive: tables collapse to stacked cards below 640 px; no horizontal scroll at 375 px; touch targets at least 44 px.
+6. Database Design (Chapter 2)
+6.1 Entities
+#	Table	Purpose	Rubric role
+1	profiles	One row per Supabase Auth user: name, email, phone, role.	Auth + RBAC + trigger target
+2	tenants	Tenant-specific details (emergency contact, school/workplace) linked 1:1 to a profile.	Ownership anchor for leases and tickets
+3	rooms	Physical rooms: number, floor, type, capacity, monthly rate, operational status.	Core CRUD
+4	utilities	Catalogue of utilities and amenities (WiFi, water, aircon, laundry).	Reference data
+5	room_utilities	M:N junction between rooms and utilities, with is_included and extra_fee.	Required M:N junction
+6	leases	A tenant's occupancy of a room for a date range, with agreed rent and deposit.	Core transaction
+7	invoices	Monthly bill per lease.	Core transaction
+8	payments	Money received against an invoice and who recorded it.	Core transaction
+9	maintenance_tickets	Repair requests by a tenant for a room.	Tenant-side full CRUD
+
+6.2 Relationships and cardinality
+Relationship	Cardinality	Rule / ON DELETE
+auth.users to profiles	1 : 1	Profile id equals auth user id. CASCADE.
+profiles to tenants	1 : 0..1	A profile has at most one tenant record. CASCADE.
+tenants to leases	1 : N	Tenant may have many leases over time. RESTRICT (history is kept).
+rooms to leases	1 : N	Room has many leases over time. RESTRICT.
+leases to invoices	1 : N	One invoice per lease per month (UNIQUE lease_id + billing_month). RESTRICT.
+invoices to payments	1 : N	An invoice can be paid in instalments. RESTRICT.
+profiles (admin) to payments	1 : N	recorded_by identifies who recorded it. RESTRICT.
+tenants to maintenance_tickets	1 : N	CASCADE when the tenant record is removed.
+rooms to maintenance_tickets	1 : N	RESTRICT.
+rooms to utilities	M : N	Resolved by room_utilities (composite PK room_id + utility_id). Room side CASCADE, utility side RESTRICT.
+
+6.3 Business rules
+ID	Rule	Enforced by
+BR-01	Every new account is a tenant ('user'); admin is granted only by the owner through SQL.	Trigger handle_new_user; RLS role check
+BR-02	A user cannot change their own role.	Policy profiles_update_self WITH CHECK
+BR-03	Room number is unique; rate and capacity must be positive.	UNIQUE, CHECK
+BR-04	A lease must end after it starts; rent must be positive; deposit cannot be negative.	CHECK constraints
+BR-05	A tenant can have only one pending or active lease at a time.	Partial unique index one_open_lease_per_tenant
+BR-06	Active leases in a room cannot exceed its capacity, and only operational rooms can be rented.	Trigger enforce_room_capacity
+BR-07	One invoice per lease per billing month; billing month is always the first day.	UNIQUE (lease_id, billing_month); CHECK
+BR-08	Payments must be positive; methods limited to cash, gcash, bank_transfer, other.	CHECK constraints
+BR-09	Invoice payment status (unpaid, partial, paid, overdue) is computed from payments, never typed in.	View v_invoice_balances
+BR-10	Financial history is never lost: leases, invoices and payments cannot be deleted by cascade.	ON DELETE RESTRICT
+BR-11	Tenants can raise tickets only for a room they actively rent, and edit only descriptive fields of open tickets.	Policy tickets_insert; trigger guard_ticket_update
+BR-12	Extra utility fees apply only when the utility is not included in the rent.	CHECK (is_included OR extra_fee > 0); invoice generator
+
+6.4 Crow's Foot ERD
+Appendix B contains DBML for all nine tables and every relationship. Paste it into dbdiagram.io (Crow's Foot notation), arrange tables to minimize line crossings (suggested layout: profiles and tenants on the left, rooms and utilities on the right, leases / invoices / payments across the middle), and export a PNG at 3x scale or SVG. Insert it on a landscape page in Chapter 2. Before submission, cross-check every table and column name against the Supabase Schema Visualizer; the ERD must match the live database exactly.
+7. Normalization Proof (UNF to 3NF)
+The main transactional dataset is the monthly rent bill, the paper or spreadsheet record an owner keeps today. Each step removes one class of anomaly.
+7.1 Unnormalized form (UNF)
+RENT_BILL(
+  invoice_no, billing_month, due_date,
+  tenant_name, tenant_email, tenant_phone, emergency_contact_name, emergency_contact_phone,
+  room_no, room_type, room_capacity, room_rate,
+  lease_start, lease_end, lease_rent, deposit,
+  { utility_name, utility_description, is_included, extra_fee }*,     <- repeating group
+  amount_due,
+  { payment_date, payment_amount, payment_method, reference_no }*     <- repeating group
+)
+Problems: repeating groups (utilities, payments), tenant and room details copied on every bill, and total paid / balance typed by hand.
+7.2 First normal form (1NF): atomic values, no repeating groups
+Each repeating group becomes its own relation keyed back to the bill.
+BILL(invoice_no PK, billing_month, due_date, tenant_name, tenant_email, tenant_phone,
+     emergency_contact_name, emergency_contact_phone, room_no, room_type, room_capacity,
+     room_rate, lease_start, lease_end, lease_rent, deposit, amount_due)
+BILL_UTILITY(invoice_no, utility_name PK, utility_description, is_included, extra_fee)
+BILL_PAYMENT(invoice_no, payment_no PK, payment_date, payment_amount, payment_method, reference_no)
+7.3 Second normal form (2NF): no partial dependencies
+BILL has a single-column key, so it cannot have partial dependencies. BILL_UTILITY has the composite key (invoice_no, utility_name):
+•	utility_description depends on utility_name alone, so it moves to UTILITIES(name, description).
+•	is_included and extra_fee depend on the room and the utility, not on a particular invoice, so they move to ROOM_UTILITIES(room, utility, is_included, extra_fee). This relation is the M:N junction between rooms and utilities.
+•	BILL_PAYMENT depends on the whole key (invoice_no, payment_no), so it stays and becomes PAYMENTS.
+7.4 Third normal form (3NF): no transitive dependencies
+In BILL, non-key attributes depend on other non-key attributes:
+Transitive chain	Resolution
+invoice_no, lease, then tenant, then name / email / phone / emergency contact	Tenant attributes move to PROFILES (identity, login) and TENANTS (emergency contact, school).
+invoice_no, lease, then room, then type / capacity / rate	Room attributes move to ROOMS.
+invoice_no, lease, then start / end / rent / deposit	Lease attributes move to LEASES, which links one tenant to one room.
+Repair requests (not in the bill, but in the same domain)	MAINTENANCE_TICKETS references tenant and room by key.
+
+Resulting schema: profiles, tenants, rooms, utilities, room_utilities, leases, invoices, payments, maintenance_tickets: nine relations, every non-key attribute depends on the key, the whole key and nothing but the key.
+7.5 Deliberate design decisions to defend
+•	leases.monthly_rent is stored although rooms.monthly_rate exists. It records the rate agreed at signing; the room's rate may change later without rewriting old contracts. It is a historical fact, not a derived value.
+•	invoices.amount_due is stored. It is the amount billed that month (rent plus extra utility fees at that time) and must not change if fees change later.
+•	No stored totals, balances or statuses that can be derived. Amount paid, balance, payment status and room occupancy are computed by the views, so they can never disagree with the underlying rows (no update anomalies).
+•	invoices.status only holds ‘issued’ or ‘void’; ‘paid’ and ‘overdue’ are computed. Voiding is an administrative decision and therefore stored.
+•	tenants is separate from profiles. profiles holds identity for both roles (admins have no tenant data); tenants holds data that only applies to renters.
+8. Data Dictionary
+8.1 profiles
+One row per authenticated user, created automatically by trigger.
+Column	Type	Constraints	Description
+id	uuid	PK; FK auth.users(id) ON DELETE CASCADE	Same value as the auth user id
+full_name	text	NOT NULL	Display name (from form or Google)
+email	text	NOT NULL, UNIQUE	Login email
+phone	text	NULL allowed	Contact number
+avatar_url	text	NULL allowed	Optional picture URL (Google provides one)
+role	text	NOT NULL, DEFAULT 'user', CHECK IN ('admin','user')	Authorization role
+created_at	timestamptz	NOT NULL, DEFAULT now()	Registration time
+
+8.2 tenants
+Tenant-specific details; one row per tenant profile.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Tenant identifier
+profile_id	uuid	NOT NULL, UNIQUE; FK profiles(id) ON DELETE CASCADE	Owning account (1:1)
+school_or_workplace	text	NULL allowed	Where the tenant studies or works
+emergency_contact_name	text	NOT NULL	Person to contact in an emergency
+emergency_contact_phone	text	NOT NULL	Emergency number
+created_at	timestamptz	NOT NULL, DEFAULT now()	Onboarding time
+
+8.3 rooms
+Rentable rooms.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Room identifier
+room_number	text	NOT NULL, UNIQUE	Label such as 101 or 2B
+floor	smallint	NOT NULL, CHECK >= 0	Floor level
+room_type	text	NOT NULL, CHECK IN ('single','double','quad','bedspace')	Layout
+capacity	smallint	NOT NULL, CHECK > 0	Maximum simultaneous occupants
+monthly_rate	numeric(10,2)	NOT NULL, CHECK > 0	Current list price per occupant per month
+status	text	NOT NULL, DEFAULT 'operational', CHECK IN ('operational','maintenance','closed')	Whether the room can be rented
+description	text	NULL allowed	Notes shown to tenants
+created_at	timestamptz	NOT NULL, DEFAULT now()	Record creation
+
+8.4 utilities
+Catalogue of utilities and amenities.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Utility identifier
+name	text	NOT NULL, UNIQUE	WiFi, Water, Electricity, Aircon, Laundry
+description	text	NULL allowed	Details
+created_at	timestamptz	NOT NULL, DEFAULT now()	Record creation
+
+8.5 room_utilities (M:N junction)
+Which utilities each room has, and whether they are in the rent.
+Column	Type	Constraints	Description
+room_id	uuid	PK part 1; FK rooms(id) ON DELETE CASCADE	Room
+utility_id	uuid	PK part 2; FK utilities(id) ON DELETE RESTRICT	Utility
+is_included	boolean	NOT NULL, DEFAULT true	True when covered by the rent
+extra_fee	numeric(10,2)	NOT NULL, DEFAULT 0, CHECK >= 0; table CHECK (is_included OR extra_fee > 0)	Monthly add-on when not included
+
+8.6 leases
+A tenant's occupancy of a room.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Lease identifier
+tenant_id	uuid	NOT NULL; FK tenants(id) ON DELETE RESTRICT	Renter
+room_id	uuid	NOT NULL; FK rooms(id) ON DELETE RESTRICT	Room
+start_date	date	NOT NULL	Lease start
+end_date	date	NOT NULL; CHECK end_date > start_date	Lease end
+monthly_rent	numeric(10,2)	NOT NULL, CHECK > 0	Agreed monthly rent
+security_deposit	numeric(10,2)	NOT NULL, DEFAULT 0, CHECK >= 0	Deposit collected
+status	text	NOT NULL, DEFAULT 'pending', CHECK IN ('pending','active','ended','cancelled')	Lifecycle state
+created_at	timestamptz	NOT NULL, DEFAULT now()	Record creation
+
+8.7 invoices
+One bill per active lease per month.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Invoice identifier
+invoice_number	text	NOT NULL, UNIQUE	Readable number, e.g. INV-202701-00012
+lease_id	uuid	NOT NULL; FK leases(id) ON DELETE RESTRICT	Billed lease
+billing_month	date	NOT NULL; CHECK day = 1; UNIQUE (lease_id, billing_month)	First day of billed month
+due_date	date	NOT NULL; CHECK >= billing_month	Payment deadline
+amount_due	numeric(10,2)	NOT NULL, CHECK >= 0	Rent plus extra utility fees
+status	text	NOT NULL, DEFAULT 'issued', CHECK IN ('issued','void')	Administrative state
+notes	text	NULL allowed	Admin remarks
+created_at	timestamptz	NOT NULL, DEFAULT now()	Record creation
+
+8.8 payments
+Payments received against invoices.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Payment identifier
+invoice_id	uuid	NOT NULL; FK invoices(id) ON DELETE RESTRICT	Invoice being paid
+amount	numeric(10,2)	NOT NULL, CHECK > 0	Amount received
+method	text	NOT NULL, CHECK IN ('cash','gcash','bank_transfer','other')	Payment channel
+reference_no	text	NULL allowed	GCash or bank reference
+paid_at	timestamptz	NOT NULL, DEFAULT now()	When received
+recorded_by	uuid	NOT NULL; FK profiles(id) ON DELETE RESTRICT	Admin who recorded it
+
+8.9 maintenance_tickets
+Repair and service requests.
+Column	Type	Constraints	Description
+id	uuid	PK, DEFAULT gen_random_uuid()	Ticket identifier
+tenant_id	uuid	NOT NULL; FK tenants(id) ON DELETE CASCADE	Reporter
+room_id	uuid	NOT NULL; FK rooms(id) ON DELETE RESTRICT	Affected room
+title	text	NOT NULL	Short summary
+description	text	NOT NULL	Problem details
+category	text	NOT NULL, DEFAULT 'other', CHECK IN (plumbing, electrical, furniture, internet, cleaning, other)	Type of issue
+priority	text	NOT NULL, DEFAULT 'medium', CHECK IN (low, medium, high, urgent)	Urgency
+status	text	NOT NULL, DEFAULT 'open', CHECK IN (open, in_progress, resolved, closed)	Workflow state
+admin_notes	text	NULL allowed	Staff remarks (admin only can edit)
+created_at	timestamptz	NOT NULL, DEFAULT now()	Reported time
+resolved_at	timestamptz	NULL allowed	Completion time
+
+8.10 Views and functions
+Object	Type	Purpose
+v_invoice_balances	View (security_invoker)	amount_paid, balance and computed payment_status per invoice
+v_room_occupancy	View (security_invoker)	occupants and beds_free per room
+v_dashboard_kpis	View (security_invoker)	Single-row KPI summary for the admin dashboard
+handle_new_user / on_auth_user_created	Function + trigger	Creates profiles row on every sign-up (email or Google)
+enforce_room_capacity	Function + trigger	Blocks overbooking and renting non-operational rooms
+guard_ticket_update	Function + trigger	Restricts which ticket fields a tenant may change
+generate_monthly_invoices(date)	Function (admin only)	Creates one invoice per active lease for a month; idempotent
+current_user_role / is_admin / my_tenant_id	Helper functions	Used by RLS policies; SECURITY DEFINER to avoid recursion
+9. Row Level Security and Security Plan
+9.1 Policy matrix
+RLS is enabled on all nine tables. “Own” means rows tied to the signed-in tenant. Admin always means is_admin() (role 'admin' and email session).
+Table	SELECT	INSERT	UPDATE	DELETE
+profiles	Own, or admin	None (trigger only)	Own (role locked), or admin	Admin
+tenants	Own, or admin	Own profile, or admin	Own, or admin	Admin
+rooms	Operational rooms, own room, or admin	Admin	Admin	Admin
+utilities	Any signed-in user	Admin	Admin	Admin
+room_utilities	Any signed-in user	Admin	Admin	Admin
+leases	Own, or admin	Admin	Admin	Admin
+invoices	Own (via lease), or admin	Admin	Admin	Admin
+payments	Own (via invoice and lease), or admin	Admin	Admin	Admin
+maintenance_tickets	Own, or admin	Own, status open, active lease in that room; or admin	Own while open (descriptive fields only, trigger); or admin	Own while open, or admin
+
+Utilities and room_utilities are readable by every signed-in user because they are non-sensitive catalogue data; their write policies are admin-only. No policy uses a blanket USING (true) for writes.
+9.2 Design notes to explain in the defense
+•	Why SECURITY DEFINER helper functions? A policy on profiles that queries profiles recurses forever. is_admin() and current_user_role() read the table with the function owner's rights and a fixed search_path.
+•	Why security_invoker views? Views run with their owner's rights by default, which would bypass RLS. With security_invoker = true a tenant querying v_invoice_balances still sees only their own invoices.
+•	Role escalation: profiles_update_self has WITH CHECK (role = current_user_role()), so a tenant sending an update with role = 'admin' is rejected.
+•	Column-level limits: RLS decides rows, not columns, so the guard_ticket_update trigger stops tenants from changing status or admin notes on their own tickets.
+•	No service role key anywhere. Admin actions work because the admin's own JWT satisfies is_admin(); nothing needs to bypass RLS.
+9.3 Threats and mitigations
+Threat	Mitigation
+Tenant calls the REST API to read another tenant's invoices	invoices / payments / leases SELECT policies scoped to my_tenant_id()
+Tenant self-promotes to admin	Role locked by policy; sign-up trigger always inserts 'user'
+Anonymous visitor with the public anon key reads data	All policies are TO authenticated; anon has no policies, so it sees zero rows
+Admin console exposed to tenants	No sign-up, no Google, middleware signs out non-admins, is_admin() re-checks in the database
+Secrets leaked to GitHub	Only the anon key is used; .env* git-ignored; .env.example committed; run a secret scan before the final push
+Double booking	Capacity trigger and one-open-lease unique index
+Accidental deletion of financial history	ON DELETE RESTRICT; invoices are voided, not deleted, once paid
+Cross-site OAuth redirect abuse	Redirect URL allow-list limited to the two production domains and localhost
+
+9.4 Verification queries
+-- every table must show rowsecurity = true
+SELECT tablename, rowsecurity FROM pg_tables WHERE schemaname = 'public' ORDER BY 1;
+ 
+-- list all policies (use in the defense)
+SELECT tablename, policyname, cmd FROM pg_policies WHERE schemaname = 'public' ORDER BY 1, 3;
+10. Advanced SQL Objects
+The rubric asks for one to two purposeful objects working in production. This plan has a small core and optional hardening. Only keep what you can explain and demonstrate live.
+Tier	Object	Why it matters	Live demo idea
+Core	Trigger + function handle_new_user	Automatically creates a profile (role user) when an account is created by email or Google	Register a new account and show the new profiles row appear
+Core	View v_invoice_balances and v_dashboard_kpis	Computes balances, payment status and dashboard numbers from base tables	Record a partial payment and refresh the dashboard
+Strong extra	Function generate_monthly_invoices	One-click idempotent monthly billing	Run twice and show 0 new rows the second time
+Strong extra	Trigger enforce_room_capacity	Business rule enforced in the database	Try to activate a third lease in a double room
+Hardening	Trigger guard_ticket_update	Column-level protection that RLS cannot provide	Tenant tries to set status = resolved and is rejected
+11. UI/UX and Page Map
+11.1 Tenant Portal routes
+Route	Page	Access
+/	Landing: short intro, Login / Register buttons	Public
+/login, /register	Google button plus email form	Public
+/auth/callback	Exchanges the OAuth code for a session	Public
+/onboarding	Tenant profile form (first login)	Signed in
+/dashboard	Balance due, next due date, lease summary, open tickets	Tenant
+/rooms, /rooms/[id]	Room catalogue with search, type and price filters; room detail with utilities	Tenant
+/my-lease	Current and past leases	Tenant
+/invoices, /invoices/[id]	Invoice list with status filter; detail with payments	Tenant
+/tickets, /tickets/new, /tickets/[id]	List, create, edit (open only), cancel (open only)	Tenant
+/profile	Edit own details	Tenant
+
+11.2 Admin Console routes
+Route	Page	Access
+/login	Email + password only; error message for unauthorized accounts	Public
+/dashboard	KPI cards and monthly revenue chart	Admin
+/rooms, /rooms/new, /rooms/[id]	List with search and filters; create; edit; delete dialog	Admin
+/utilities	Utility CRUD and per-room assignment (junction management)	Admin
+/tenants, /tenants/[id]	Tenant directory and detail with lease and payment history	Admin
+/leases, /leases/new, /leases/[id]	Lease management and status actions	Admin
+/invoices, /invoices/generate	Invoice list with filters; bulk monthly generation	Admin
+/payments	Payment ledger; record, edit, delete	Admin
+/tickets, /tickets/[id]	Maintenance queue and resolution form	Admin
+
+11.3 Design guidelines
+•	Layout: sidebar on desktop (1280 px and up) that becomes a top bar with a drawer on mobile (375 px).
+•	Tables: sticky header on desktop; stacked cards on mobile; status shown as colored badges with text labels (not color alone).
+•	Visual identity: Tenant Portal uses a warm, friendly palette; Admin Console uses a neutral, dense, data-first style so the two are never confused.
+•	Accessibility: labeled inputs, visible focus, keyboard-operable dialogs, sufficient contrast.
+•	Wireframe each page on paper or in Figma during Phase 1; include them in Chapter 3.
+12. Implementation Roadmap
+Weeks below are relative. Replace them with your instructor's milestone dates. The four phases match the project guide's gates.
+Phase	Weeks	Work	Exit gate
+1. Proposal and ERD	1 to 2	Submit topic and roles for approval. Confirm two-deployment structure. Draft entities, relationships and business rules. Draw first Crow's Foot ERD (9 tables, junction). Create GitHub repo, .gitignore, README skeleton. Wireframes.	Approved proposal + draft ERD
+2. Database and Auth	3 to 4	Create Supabase project. Run schema.sql in stages: tables, helper functions, trigger, views, RLS, business triggers. Configure Google provider and URL allow-list. Create the first admin. Seed mock data. Test RLS from the SQL Editor and from the apps' clients. Scaffold both Next.js apps, Supabase clients, login pages and middleware.	Live 3NF schema, RLS on all tables, tenant and admin login working with role check
+3. Full-stack and Vercel	5 to 8	Admin: rooms, utilities, tenants, leases, invoices and payments, tickets, dashboard. Tenant: onboarding, rooms, lease, invoices, tickets, profile, dashboard. Search/filter everywhere. Responsive pass at 375 px and 1280 px. Two Vercel deployments, env vars, README with screenshots. 15+ commits.	Everything works on live URLs
+4. Documentation and defense	9 to 10	Take final screenshots; export ERD at 300 DPI; complete chapters, test matrix and appendices in the provided template; update TOC and lists; print and bind; rehearse defense and live-modification drills.	Bound book + digital .docx + schema.sql submitted
+
+12.1 Suggested commit plan (24 meaningful commits)
+1.	chore: initialize monorepo, .gitignore, README skeleton
+2.	docs: add project proposal and business rules
+3.	docs: add draft Crow's Foot ERD
+4.	feat(db): create core tables profiles, tenants, rooms, utilities
+5.	feat(db): add room_utilities junction, leases, invoices, payments, tickets
+6.	feat(db): add sign-up trigger and helper functions
+7.	feat(db): add RLS policies for all tables
+8.	feat(db): add views and invoice generation function
+9.	feat(db): add capacity and ticket guard triggers
+10.	chore(db): add anonymized seed data
+11.	chore(admin): scaffold admin-console with Tailwind and shadcn/ui
+12.	feat(admin): email/password login and admin route guard
+13.	chore(tenant): scaffold tenant-portal with Tailwind and shadcn/ui
+14.	feat(tenant): Google and email sign-up, login, callback, onboarding
+15.	feat(admin): rooms CRUD with search, filters and delete confirmation
+16.	feat(admin): utilities and room-utility assignment
+17.	feat(admin): leases and tenants management
+18.	feat(admin): invoice generation, payments and balance view
+19.	feat(admin): maintenance ticket queue and resolution
+20.	feat(admin): KPI dashboard from v_dashboard_kpis
+21.	feat(tenant): rooms browser, lease, invoices, dashboard
+22.	feat(tenant): ticket create, edit, cancel
+23.	style: responsive fixes for 375 px across both apps
+24.	docs: README with live URLs, screenshots, setup guide and ERD summary
+Commit after every working feature. Do not squash or backfill; the instructor will check the history for genuine incremental progress.
+13. Testing Plan
+Fill the Result column during Phase 3 and copy the completed matrix into Chapter 5. Run security tests (T05 to T08, T17, T22) from the browser developer tools or the Supabase client as a signed-in tenant.
+ID	Area	Actor	Action	Expected result	Result
+T01	Auth	Tenant	Register with email, confirm, log in	Profile row created with role user; onboarding shown	  
+T02	Auth	Tenant	Continue with Google (production URL)	Session created; profile row created; name from Google	  
+T03	Auth	Admin	Log in with email + password	Reaches admin dashboard	  
+T04	Auth	Anonymous	Open admin login	No register link and no Google button	  
+T05	RBAC	Tenant	Try to log in at the Admin Console	Signed out with “not authorized”	  
+T06	RBAC	Admin	Open the Tenant Portal	Notice directing to the Admin Console	  
+T07	RLS	Tenant	API update profiles set role = 'admin' on own row	Rejected; role unchanged	  
+T08	RLS	Tenant	Select invoices / leases of another tenant	Zero rows returned	  
+T09	CRUD	Admin	Create, edit, delete a room	Success toasts; delete asks confirmation	  
+T10	Integrity	Admin	Delete a room that has leases	Blocked with friendly message (RESTRICT)	  
+T11	Business rule	Admin	Activate a lease beyond room capacity	Rejected with capacity message	  
+T12	Business rule	Admin	Run “Generate invoices” twice for one month	Second run creates 0 invoices	  
+T13	Billing	Admin	Record a partial payment	Status partial; balance correct; tenant sees same	  
+T14	Billing	Admin	Pay balance in full / invoice past due date	Status paid / overdue respectively	  
+T15	Tickets	Tenant	Create ticket for own active room	Ticket visible to tenant and admin	  
+T16	Tickets	Tenant	Create ticket for a room not rented	Rejected by policy	  
+T17	Tickets	Tenant	Edit own open ticket's status or admin notes	Rejected by guard trigger	  
+T18	Tickets	Admin	Move ticket to in_progress then resolved with notes	Tenant sees updated status	  
+T19	Search	Admin	Search rooms by number and filter by status	Only matching rows listed	  
+T20	Dashboard	Admin	Compare each KPI with a manual SQL count	Values identical	  
+T21	Responsive	Both	View every page at 375 px and 1280 px	No horizontal scroll or overlapping controls	  
+T22	Security	Anonymous	Call REST endpoints of all tables with anon key only	Empty results / denied	  
+T23	Security	Developer	Search repo history for keys and .env files	No service_role key and no .env committed	  
+T24	Deployment	Both	Open both Vercel URLs, refresh nested routes	No 404; console shows no errors	  
+14. Deployment Guide
+14.1 GitHub
+git init
+git branch -M main
+git remote add origin https://github.com/<your-username>/boarding-house-manager.git
+# confirm .gitignore contains: node_modules/  .next/  .env  .env.*  (but allow .env.example)
+git add . && git commit -m "chore: initialize monorepo, .gitignore, README skeleton"
+git push -u origin main
+
+14.2 Supabase
+1.	Create a free project; save the database password safely.
+2.	Open the SQL Editor and run supabase/schema.sql. Keep the file in the repo as the single source of truth.
+3.	Create the first admin user in Authentication, Users, then run the promotion UPDATE from schema.sql section 7.
+4.	Enable the Google provider and complete the dashboard checklist in Section 4.5.
+5.	Run seed.sql with anonymized sample data (about 8 rooms, 5 utilities, a few tenants, leases, invoices and tickets). Create seed tenant accounts through the Tenant Portal so profiles exist.
+14.3 Vercel (two projects, one repository)
+Setting	tenant-portal project	admin-console project
+Repository	Same GitHub repo	Same GitHub repo
+Root Directory	apps/tenant-portal	apps/admin-console
+Framework preset	Next.js (auto-detected)	Next.js (auto-detected)
+Environment variables	NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_SITE_URL	Same three variables with the admin site URL
+Production URL (example)	https://<name>-tenant.vercel.app	https://<name>-admin.vercel.app
+
+1.	Import the repo twice (Add New Project), choosing the Root Directory each time.
+2.	Add the environment variables in Project Settings, then deploy.
+3.	Copy both production URLs into Supabase Authentication, URL Configuration (Site URL = tenant URL; Redirect URLs include both).
+4.	Redeploy if variables changed, then run the T01 to T24 test matrix on the production URLs.
+Next.js App Router handles routing natively, so the vercel.json SPA rewrite required for React + Vite is not needed.
+15. Documentation Plan
+Use the provided 02_Student_Documentation_Template.docx. It already has A4 paper, a 1.5 inch left binding margin, Times New Roman 12 pt, 1.5 line spacing and the Roman-to-Arabic numbering. This plan document is a working document; it is not the bound book. Align headings with your template's chapter titles.
+Book section	Content to write	Source in this plan
+Chapter 1: Introduction	Background, problem, objectives, scope, user roles, partner profile (1.6) if any	Sections 1 and 2
+Chapter 2: Database Design	ERD, business rules, normalization UNF to 3NF, data dictionary, constraints, RLS and advanced SQL objects	Sections 6 to 10
+Chapter 3: System Design	Architecture, auth design, page map, wireframes, UI guidelines	Sections 3, 4, 5, 11
+Chapter 4: Implementation	Key code explained: Supabase clients, middleware, a CRUD module, search/filter query, dashboard query, deployment steps and env table	Sections 3.5, 14
+Chapter 5: Testing	Completed test matrix, responsive screenshots, security tests, defects fixed	Section 13
+Appendix A	Complete schema.sql	Appendix A of this plan
+Appendix B	Partner workflow notes (if partnered); DBML source	Appendix B
+Appendix C	Live URLs and demo credentials for one admin and one tenant (mock accounts only)	Section 14
+Appendix E (optional)	Partner acceptance form with anonymized data	Section 2.2
+Declaration of Originality and AI-Use table	Honest list of every AI tool used and for what (debugging, boilerplate, explanation)	Section 16
+
+Before printing
+Right-click the Table of Contents, Update Field, refresh the List of Figures and List of Tables, and verify the Roman and Arabic numbering. The ERD must be 300 DPI or SVG and readable when printed; use a landscape page if it is wide.
+16. Defense Preparation and Academic Integrity
+AI assistants are allowed only as learning, brainstorming and debugging aids. You must be able to explain and modify every file, query, view, trigger and policy yourself, and declare AI use honestly in your documentation. Treat this plan as a blueprint to understand and build from, not something to copy without comprehension.
+16.1 Likely questions
+Topic	Question you should be able to answer
+Normalization	Why is amount_paid not a column? Which functional dependency justifies room_utilities having its own table?
+Keys	Why is the primary key of room_utilities composite? Why do leases use RESTRICT but tickets CASCADE on tenant?
+RLS	Walk through tickets_insert line by line. What does WITH CHECK do compared with USING?
+RLS	Why is a SECURITY DEFINER helper needed? What would happen without it?
+Security	How do you guarantee nobody can become admin by registering with Google?
+Views	What does security_invoker do and what would break if it were off?
+Joins	Explain the LEFT JOIN and GROUP BY in v_invoice_balances. Why LEFT and not INNER?
+Auth	Trace the whole Google login from button click to profiles row.
+Web	How does the middleware decide where to redirect? How does a Next.js server component query Supabase?
+Deploy	Why are two Vercel projects needed? Where do the environment variables live?
+
+16.2 Live-modification drills to practice
+•	Add a new filter (for example, floor or priority) to a list page and show it working.
+•	Change an RLS policy (for example, allow tenants to also see closed rooms) and demonstrate the difference with two accounts.
+•	Add a CHECK constraint (for example, deposit not more than three times the rent) and show the rejected insert.
+•	Add a column to a view (for example, days_overdue) and display it.
+•	Add a new room status or ticket category end to end: constraint, form option and badge color.
+•	Explain and run a query from the SQL Editor that proves a tenant cannot see another tenant's data.
+17. Rubric Compliance Matrix
+17.1 Part A: Web Development (100 points)
+Criterion (pts)	Planned evidence for Exemplary
+Core CRUD and data integrity (25)	Full CRUD on rooms, utilities, leases, invoices, payments and tickets (admin) and tickets and profile (tenant); Zod validation; delete confirmation; loading, error and success states; friendly messages for RESTRICT errors.
+Auth, multi-role RBAC and security (15)	Register / login / logout; middleware guards in both apps; admin and user roles enforced in UI and database; admin email-only; zero leaked keys; no service_role usage.
+UI/UX, responsive, search/filter, dashboard (20)	Tailwind + shadcn/ui; tested at 375 px and 1280 px; keyword search plus filters on every list; KPI dashboard from v_dashboard_kpis.
+GitHub and Vercel (15)	24-commit plan; clean .gitignore; README with live URLs, screenshots, stack, setup and ERD summary; two live Vercel projects with env vars set in Vercel.
+Web documentation (10)	Chapters 1, 3, 4, 5 complete with crisp screenshots, test matrix and env table in the bound A4 template.
+Live demo and oral defense (15)	Defense prep and drills in Section 16; own the middleware, queries and components.
+
+17.2 Part B: Database (100 points)
+Criterion (pts)	Planned evidence for Exemplary
+Crow's Foot ERD and business rules (20)	300 DPI ERD generated from Appendix B DBML, cross-checked with Schema Visualizer; cardinalities and 12 documented business rules.
+Normalization (20)	9 tables in 3NF; room_utilities M:N junction; full UNF, 1NF, 2NF, 3NF proof in Section 7.
+Schema and referential integrity (15)	All PKs, FKs with chosen CASCADE / RESTRICT, NOT NULL, UNIQUE, CHECK constraints, partial unique index (Appendix A).
+Auth and RLS (15)	RLS on all tables; explicit SELECT / INSERT / UPDATE / DELETE policies for owner and admin; role-lock policy; security_invoker views.
+Advanced SQL objects and data dictionary (15)	Sign-up trigger, balance and KPI views, invoice function, capacity and ticket triggers; complete dictionary in Section 8.
+DB documentation and defense (15)	Chapter 2 and Appendix A; rehearsed explanations of joins, RLS clauses, normalization and live SQL check.
+18. Risks and Mitigations
+Risk	Impact	Mitigation
+Scope too large for the time available	Unfinished modules	Build in the order of the commit plan; the capacity trigger, revenue chart and reservation requests are optional extras
+Google OAuth misconfigured in production	Tenants cannot log in at the demo	Test on the Vercel URL during Phase 2; keep an email/password demo tenant as a fallback
+Default Supabase email limits	Confirmation emails not delivered	Custom SMTP, or pre-confirmed demo users
+RLS recursion or silently empty results	Pages look blank	Use SECURITY DEFINER helpers; test each policy with two real accounts
+ERD out of date with the live schema	ERD criterion loses points	Generate the ERD from the final schema; cross-check before printing
+Instructor requires a single URL	Rework	Confirm in Phase 1; fallback is serving the admin console as a separate route group (not preferred)
+Using code you cannot explain	Defense failure and integrity review	Build and read each module yourself; keep the AI-use table honest
+Real personal data entered into Supabase	Privacy violation	Mock data only
+19. Final Pre-Submission Checklist
+Done	Item	Target
+☐	Both Vercel URLs load with no console errors on mobile and desktop	Web
+☐	Admin and tenant demo accounts work; credentials in Appendix C	Both
+☐	Google and email sign-up work for tenants; admin is email/password only	Web
+☐	All CRUD, search/filter and dashboard work against live data	Web
+☐	9 tables in 3NF, M:N junction, RLS on all tables, views and triggers working	Database
+☐	GitHub: .gitignore, 15+ commits, full README, no secrets or .env files	Web
+☐	Crow's Foot ERD is crisp and matches live table and column names	Database
+☐	TOC, figures and tables lists updated; page numbering verified	Docs
+☐	AI-use declaration complete and honest	Both
+☐	Digital .docx and schema.sql uploaded; bound copy submitted before the defense	Both
+Appendix A: Complete schema.sql
+Run once in the Supabase SQL Editor, top to bottom. Keep the same file at supabase/schema.sql in the repository and in Appendix A of the bound book. The script was written against current Supabase / PostgreSQL behavior; run it on a fresh project and fix any error before relying on it, then update this appendix to match what is actually deployed.
+-- =====================================================================
+-- Boarding House / Dormitory Rental Manager  |  supabase/schema.sql
+-- One Supabase project shared by: tenant-portal  +  admin-console
+-- Run in: Supabase Dashboard -> SQL Editor (top to bottom, once)
+-- =====================================================================
+ 
+-- ---------- 1. TABLES (9, all in 3NF) --------------------------------
+CREATE TABLE public.profiles (
+  id          uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  full_name   text NOT NULL,
+  email       text NOT NULL UNIQUE,
+  phone       text,
+  avatar_url  text,
+  role        text NOT NULL DEFAULT 'user' CHECK (role IN ('admin','user')),
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+ 
+CREATE TABLE public.rooms (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_number   text NOT NULL UNIQUE,
+  floor         smallint NOT NULL CHECK (floor >= 0),
+  room_type     text NOT NULL CHECK (room_type IN ('single','double','quad','bedspace')),
+  capacity      smallint NOT NULL CHECK (capacity > 0),
+  monthly_rate  numeric(10,2) NOT NULL CHECK (monthly_rate > 0),
+  status        text NOT NULL DEFAULT 'operational'
+                CHECK (status IN ('operational','maintenance','closed')),
+  description   text,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+ 
+CREATE TABLE public.utilities (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name         text NOT NULL UNIQUE,
+  description  text,
+  created_at   timestamptz NOT NULL DEFAULT now()
+);
+ 
+-- M:N junction: rooms <-> utilities
+CREATE TABLE public.room_utilities (
+  room_id      uuid NOT NULL REFERENCES public.rooms(id)     ON DELETE CASCADE,
+  utility_id   uuid NOT NULL REFERENCES public.utilities(id) ON DELETE RESTRICT,
+  is_included  boolean NOT NULL DEFAULT true,
+  extra_fee    numeric(10,2) NOT NULL DEFAULT 0 CHECK (extra_fee >= 0),
+  PRIMARY KEY (room_id, utility_id),
+  CHECK (is_included OR extra_fee > 0)
+);
+ 
+CREATE TABLE public.tenants (
+  id                       uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  profile_id               uuid NOT NULL UNIQUE REFERENCES public.profiles(id) ON DELETE CASCADE,
+  school_or_workplace      text,
+  emergency_contact_name   text NOT NULL,
+  emergency_contact_phone  text NOT NULL,
+  created_at               timestamptz NOT NULL DEFAULT now()
+);
+ 
+CREATE TABLE public.leases (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id        uuid NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
+  room_id          uuid NOT NULL REFERENCES public.rooms(id)   ON DELETE RESTRICT,
+  start_date       date NOT NULL,
+  end_date         date NOT NULL,
+  monthly_rent     numeric(10,2) NOT NULL CHECK (monthly_rent > 0),
+  security_deposit numeric(10,2) NOT NULL DEFAULT 0 CHECK (security_deposit >= 0),
+  status           text NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending','active','ended','cancelled')),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  CHECK (end_date > start_date)
+);
+-- a tenant may hold only one pending/active lease at a time
+CREATE UNIQUE INDEX one_open_lease_per_tenant
+  ON public.leases (tenant_id) WHERE status IN ('pending','active');
+ 
+CREATE SEQUENCE public.invoice_number_seq;
+ 
+CREATE TABLE public.invoices (
+  id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  invoice_number text NOT NULL UNIQUE,
+  lease_id       uuid NOT NULL REFERENCES public.leases(id) ON DELETE RESTRICT,
+  billing_month  date NOT NULL CHECK (EXTRACT(DAY FROM billing_month) = 1),
+  due_date       date NOT NULL,
+  amount_due     numeric(10,2) NOT NULL CHECK (amount_due >= 0),
+  status         text NOT NULL DEFAULT 'issued' CHECK (status IN ('issued','void')),
+  notes          text,
+  created_at     timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (lease_id, billing_month),
+  CHECK (due_date >= billing_month)
+);
+ 
+CREATE TABLE public.payments (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  invoice_id   uuid NOT NULL REFERENCES public.invoices(id) ON DELETE RESTRICT,
+  amount       numeric(10,2) NOT NULL CHECK (amount > 0),
+  method       text NOT NULL CHECK (method IN ('cash','gcash','bank_transfer','other')),
+  reference_no text,
+  paid_at      timestamptz NOT NULL DEFAULT now(),
+  recorded_by  uuid NOT NULL REFERENCES public.profiles(id) ON DELETE RESTRICT
+);
+ 
+CREATE TABLE public.maintenance_tickets (
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  tenant_id    uuid NOT NULL REFERENCES public.tenants(id) ON DELETE CASCADE,
+  room_id      uuid NOT NULL REFERENCES public.rooms(id)   ON DELETE RESTRICT,
+  title        text NOT NULL,
+  description  text NOT NULL,
+  category     text NOT NULL DEFAULT 'other'
+               CHECK (category IN ('plumbing','electrical','furniture','internet','cleaning','other')),
+  priority     text NOT NULL DEFAULT 'medium' CHECK (priority IN ('low','medium','high','urgent')),
+  status       text NOT NULL DEFAULT 'open'
+               CHECK (status IN ('open','in_progress','resolved','closed')),
+  admin_notes  text,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  resolved_at  timestamptz
+);
+ 
+-- Foreign-key indexes
+CREATE INDEX idx_leases_room       ON public.leases(room_id);
+CREATE INDEX idx_payments_invoice  ON public.payments(invoice_id);
+CREATE INDEX idx_tickets_tenant    ON public.maintenance_tickets(tenant_id);
+CREATE INDEX idx_tickets_room      ON public.maintenance_tickets(room_id);
+CREATE INDEX idx_tickets_status    ON public.maintenance_tickets(status);
+CREATE INDEX idx_room_util_utility ON public.room_utilities(utility_id);
+ 
+-- ---------- 2. HELPER FUNCTIONS (used by RLS) -------------------------
+-- SECURITY DEFINER avoids infinite recursion when a policy needs to read profiles.
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT role FROM public.profiles WHERE id = auth.uid()
+$$;
+ 
+-- Admin = profiles.role is 'admin' AND the session was created with email/password.
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT COALESCE(public.current_user_role() = 'admin', false)
+     AND COALESCE(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'email'
+$$;
+ 
+CREATE OR REPLACE FUNCTION public.my_tenant_id()
+RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT id FROM public.tenants WHERE profile_id = auth.uid()
+$$;
+ 
+-- ---------- 3. SIGN-UP TRIGGER (email AND Google) ----------------------
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  INSERT INTO public.profiles (id, full_name, email, role)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'full_name',
+             NEW.raw_user_meta_data->>'name',
+             split_part(NEW.email, '@', 1)),
+    NEW.email,
+    'user'                      -- every new account is a tenant; admins are promoted manually
+  );
+  RETURN NEW;
+END $$;
+ 
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+ 
+-- ---------- 4. VIEWS (security_invoker => caller's RLS still applies) --
+CREATE VIEW public.v_invoice_balances WITH (security_invoker = true) AS
+SELECT i.id AS invoice_id, i.invoice_number, i.lease_id, i.billing_month, i.due_date,
+       i.amount_due, i.status AS invoice_status,
+       COALESCE(SUM(p.amount), 0)                         AS amount_paid,
+       i.amount_due - COALESCE(SUM(p.amount), 0)          AS balance,
+       CASE WHEN i.status = 'void'                                   THEN 'void'
+            WHEN i.amount_due - COALESCE(SUM(p.amount),0) <= 0       THEN 'paid'
+            WHEN i.due_date < CURRENT_DATE                           THEN 'overdue'
+            WHEN COALESCE(SUM(p.amount),0) > 0                       THEN 'partial'
+            ELSE 'unpaid' END                             AS payment_status
+FROM public.invoices i
+LEFT JOIN public.payments p ON p.invoice_id = i.id
+GROUP BY i.id;
+ 
+CREATE VIEW public.v_room_occupancy WITH (security_invoker = true) AS
+SELECT r.id AS room_id, r.room_number, r.floor, r.room_type, r.capacity,
+       r.monthly_rate, r.status AS room_status,
+       COUNT(l.id) FILTER (WHERE l.status = 'active')              AS occupants,
+       r.capacity - COUNT(l.id) FILTER (WHERE l.status = 'active') AS beds_free
+FROM public.rooms r
+LEFT JOIN public.leases l ON l.room_id = r.id
+GROUP BY r.id;
+ 
+CREATE VIEW public.v_dashboard_kpis WITH (security_invoker = true) AS
+SELECT
+  (SELECT COUNT(*) FROM public.rooms)                                              AS total_rooms,
+  (SELECT COALESCE(SUM(capacity),0) FROM public.rooms WHERE status='operational')  AS total_beds,
+  (SELECT COUNT(*) FROM public.leases WHERE status='active')                       AS active_leases,
+  (SELECT COUNT(*) FROM public.leases
+     WHERE status='active' AND end_date <= CURRENT_DATE + 30)                      AS leases_expiring_30d,
+  (SELECT COALESCE(SUM(balance),0) FROM public.v_invoice_balances
+     WHERE payment_status IN ('unpaid','partial','overdue'))                       AS outstanding_balance,
+  (SELECT COUNT(*) FROM public.v_invoice_balances WHERE payment_status='overdue')  AS overdue_invoices,
+  (SELECT COALESCE(SUM(amount),0) FROM public.payments
+     WHERE paid_at >= date_trunc('month', now()))                                  AS collected_this_month,
+  (SELECT COUNT(*) FROM public.maintenance_tickets
+     WHERE status IN ('open','in_progress'))                                       AS open_tickets;
+ 
+-- ---------- 5. BUSINESS-RULE FUNCTIONS & TRIGGERS ----------------------
+-- 5a. Monthly invoice generation (admin only, idempotent)
+CREATE OR REPLACE FUNCTION public.generate_monthly_invoices(p_month date)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_month date := date_trunc('month', p_month)::date;
+  v_count integer;
+BEGIN
+  IF NOT public.is_admin() THEN RAISE EXCEPTION 'Admin only'; END IF;
+  INSERT INTO public.invoices (invoice_number, lease_id, billing_month, due_date, amount_due)
+  SELECT 'INV-' || to_char(v_month,'YYYYMM') || '-' ||
+         lpad(nextval('public.invoice_number_seq')::text, 5, '0'),
+         l.id, v_month, v_month + 4,
+         l.monthly_rent + COALESCE(u.fees, 0)
+  FROM public.leases l
+  LEFT JOIN LATERAL (
+    SELECT SUM(ru.extra_fee) AS fees
+    FROM public.room_utilities ru
+    WHERE ru.room_id = l.room_id AND ru.is_included = false
+  ) u ON true
+  WHERE l.status = 'active'
+    AND l.start_date <= ((v_month + interval '1 month')::date - 1)
+    AND l.end_date   >= v_month
+  ON CONFLICT (lease_id, billing_month) DO NOTHING;
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  RETURN v_count;
+END $$;
+REVOKE EXECUTE ON FUNCTION public.generate_monthly_invoices(date) FROM PUBLIC, anon;
+GRANT  EXECUTE ON FUNCTION public.generate_monthly_invoices(date) TO authenticated;
+ 
+-- 5b. Room capacity guard
+CREATE OR REPLACE FUNCTION public.enforce_room_capacity()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE v_cap smallint; v_active integer; v_status text;
+BEGIN
+  IF NEW.status = 'active' THEN
+    SELECT capacity, status INTO v_cap, v_status FROM public.rooms WHERE id = NEW.room_id;
+    IF v_status <> 'operational' THEN
+      RAISE EXCEPTION 'Room is not operational (status: %)', v_status;
+    END IF;
+    SELECT COUNT(*) INTO v_active FROM public.leases
+     WHERE room_id = NEW.room_id AND status = 'active' AND id <> NEW.id;
+    IF v_active >= v_cap THEN
+      RAISE EXCEPTION 'Room is already at full capacity (% of %)', v_active, v_cap;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+ 
+CREATE TRIGGER trg_enforce_room_capacity
+  BEFORE INSERT OR UPDATE OF status, room_id ON public.leases
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_room_capacity();
+ 
+-- 5c. Tenants may only edit descriptive fields of their own OPEN ticket
+CREATE OR REPLACE FUNCTION public.guard_ticket_update()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT public.is_admin() THEN
+    IF NEW.tenant_id   IS DISTINCT FROM OLD.tenant_id
+    OR NEW.room_id     IS DISTINCT FROM OLD.room_id
+    OR NEW.status      IS DISTINCT FROM OLD.status
+    OR NEW.admin_notes IS DISTINCT FROM OLD.admin_notes
+    OR NEW.resolved_at IS DISTINCT FROM OLD.resolved_at THEN
+      RAISE EXCEPTION 'Tenants may only edit title, description, category and priority';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+ 
+CREATE TRIGGER trg_guard_ticket_update
+  BEFORE UPDATE ON public.maintenance_tickets
+  FOR EACH ROW EXECUTE FUNCTION public.guard_ticket_update();
+ 
+-- ---------- 6. ROW LEVEL SECURITY -------------------------------------
+ALTER TABLE public.profiles            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.rooms               ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.utilities           ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.room_utilities      ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tenants             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leases              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.invoices            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payments            ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.maintenance_tickets ENABLE ROW LEVEL SECURITY;
+ 
+-- profiles: owner reads/updates self (cannot change own role); admin manages all
+CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated
+  USING (id = auth.uid() OR public.is_admin());
+CREATE POLICY profiles_update_self ON public.profiles FOR UPDATE TO authenticated
+  USING (id = auth.uid())
+  WITH CHECK (id = auth.uid() AND role = public.current_user_role());
+CREATE POLICY profiles_update_admin ON public.profiles FOR UPDATE TO authenticated
+  USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY profiles_delete_admin ON public.profiles FOR DELETE TO authenticated
+  USING (public.is_admin());
+-- (no INSERT policy: rows are created only by the SECURITY DEFINER sign-up trigger)
+ 
+-- tenants: owner OR admin
+CREATE POLICY tenants_select ON public.tenants FOR SELECT TO authenticated
+  USING (profile_id = auth.uid() OR public.is_admin());
+CREATE POLICY tenants_insert ON public.tenants FOR INSERT TO authenticated
+  WITH CHECK (profile_id = auth.uid() OR public.is_admin());
+CREATE POLICY tenants_update ON public.tenants FOR UPDATE TO authenticated
+  USING (profile_id = auth.uid() OR public.is_admin())
+  WITH CHECK (profile_id = auth.uid() OR public.is_admin());
+CREATE POLICY tenants_delete ON public.tenants FOR DELETE TO authenticated
+  USING (public.is_admin());
+ 
+-- rooms: tenants see operational rooms + their own room; admin sees all
+CREATE POLICY rooms_select ON public.rooms FOR SELECT TO authenticated
+  USING (status = 'operational' OR public.is_admin()
+         OR EXISTS (SELECT 1 FROM public.leases l
+                    WHERE l.room_id = rooms.id AND l.tenant_id = public.my_tenant_id()));
+ 
+-- reference catalogue: readable by any signed-in user, written by admin only
+CREATE POLICY utilities_select ON public.utilities FOR SELECT TO authenticated USING (true);
+CREATE POLICY room_utilities_select ON public.room_utilities FOR SELECT TO authenticated USING (true);
+ 
+-- leases / invoices / payments: tenant reads own rows only
+CREATE POLICY leases_select ON public.leases FOR SELECT TO authenticated
+  USING (tenant_id = public.my_tenant_id() OR public.is_admin());
+CREATE POLICY invoices_select ON public.invoices FOR SELECT TO authenticated
+  USING (public.is_admin()
+         OR EXISTS (SELECT 1 FROM public.leases l
+                    WHERE l.id = invoices.lease_id AND l.tenant_id = public.my_tenant_id()));
+CREATE POLICY payments_select ON public.payments FOR SELECT TO authenticated
+  USING (public.is_admin()
+         OR EXISTS (SELECT 1 FROM public.invoices i
+                    JOIN public.leases l ON l.id = i.lease_id
+                    WHERE i.id = payments.invoice_id AND l.tenant_id = public.my_tenant_id()));
+ 
+-- admin-only write policies (explicit INSERT / UPDATE / DELETE per table)
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['rooms','utilities','room_utilities','leases','invoices','payments'] LOOP
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR INSERT TO authenticated WITH CHECK (public.is_admin())', t || '_admin_insert', t);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR UPDATE TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin())', t || '_admin_update', t);
+    EXECUTE format('CREATE POLICY %I ON public.%I FOR DELETE TO authenticated USING (public.is_admin())', t || '_admin_delete', t);
+  END LOOP;
+END $$;
+ 
+-- maintenance_tickets: tenant full CRUD on own OPEN tickets (for rooms they actively rent)
+CREATE POLICY tickets_select ON public.maintenance_tickets FOR SELECT TO authenticated
+  USING (tenant_id = public.my_tenant_id() OR public.is_admin());
+CREATE POLICY tickets_insert ON public.maintenance_tickets FOR INSERT TO authenticated
+  WITH CHECK (public.is_admin() OR (
+    tenant_id = public.my_tenant_id() AND status = 'open'
+    AND EXISTS (SELECT 1 FROM public.leases l
+                WHERE l.tenant_id = maintenance_tickets.tenant_id
+                  AND l.room_id   = maintenance_tickets.room_id
+                  AND l.status = 'active')));
+CREATE POLICY tickets_update ON public.maintenance_tickets FOR UPDATE TO authenticated
+  USING      (public.is_admin() OR (tenant_id = public.my_tenant_id() AND status = 'open'))
+  WITH CHECK (public.is_admin() OR (tenant_id = public.my_tenant_id() AND status = 'open'));
+CREATE POLICY tickets_delete ON public.maintenance_tickets FOR DELETE TO authenticated
+  USING (public.is_admin() OR (tenant_id = public.my_tenant_id() AND status = 'open'));
+ 
+-- ---------- 7. ONE-TIME: promote the first admin -----------------------
+-- 1) Dashboard -> Authentication -> Users -> Add user (email + password, auto-confirm)
+-- 2) Then run (as postgres, in the SQL Editor):
+-- UPDATE public.profiles SET role = 'admin' WHERE email = 'owner@example.com';
+Appendix B: DBML for the Crow's Foot ERD
+Paste into dbdiagram.io. Check that table and column names still match the deployed schema before exporting.
+// Paste into https://dbdiagram.io  (Crow's Foot notation) and export PNG @ 3x or SVG
+Table profiles {
+  id uuid [pk, note: 'FK to auth.users']
+  full_name text [not null]
+  email text [not null, unique]
+  phone text
+  avatar_url text
+  role text [not null, default: 'user', note: "admin | user"]
+  created_at timestamptz [not null]
+}
+Table tenants {
+  id uuid [pk]
+  profile_id uuid [not null, unique]
+  school_or_workplace text
+  emergency_contact_name text [not null]
+  emergency_contact_phone text [not null]
+  created_at timestamptz [not null]
+}
+Table rooms {
+  id uuid [pk]
+  room_number text [not null, unique]
+  floor smallint [not null]
+  room_type text [not null]
+  capacity smallint [not null]
+  monthly_rate numeric [not null]
+  status text [not null, default: 'operational']
+  description text
+  created_at timestamptz [not null]
+}
+Table utilities {
+  id uuid [pk]
+  name text [not null, unique]
+  description text
+  created_at timestamptz [not null]
+}
+Table room_utilities {
+  room_id uuid [pk]
+  utility_id uuid [pk]
+  is_included boolean [not null, default: true]
+  extra_fee numeric [not null, default: 0]
+}
+Table leases {
+  id uuid [pk]
+  tenant_id uuid [not null]
+  room_id uuid [not null]
+  start_date date [not null]
+  end_date date [not null]
+  monthly_rent numeric [not null]
+  security_deposit numeric [not null]
+  status text [not null, default: 'pending']
+  created_at timestamptz [not null]
+}
+Table invoices {
+  id uuid [pk]
+  invoice_number text [not null, unique]
+  lease_id uuid [not null]
+  billing_month date [not null]
+  due_date date [not null]
+  amount_due numeric [not null]
+  status text [not null, default: 'issued']
+  notes text
+  created_at timestamptz [not null]
+  indexes { (lease_id, billing_month) [unique] }
+}
+Table payments {
+  id uuid [pk]
+  invoice_id uuid [not null]
+  amount numeric [not null]
+  method text [not null]
+  reference_no text
+  paid_at timestamptz [not null]
+  recorded_by uuid [not null]
+}
+Table maintenance_tickets {
+  id uuid [pk]
+  tenant_id uuid [not null]
+  room_id uuid [not null]
+  title text [not null]
+  description text [not null]
+  category text [not null]
+  priority text [not null]
+  status text [not null, default: 'open']
+  admin_notes text
+  created_at timestamptz [not null]
+  resolved_at timestamptz
+}
+ 
+Ref: tenants.profile_id - profiles.id            // 1:1
+Ref: leases.tenant_id > tenants.id               // tenant 1 : N leases
+Ref: leases.room_id > rooms.id                   // room 1 : N leases
+Ref: invoices.lease_id > leases.id               // lease 1 : N invoices
+Ref: payments.invoice_id > invoices.id           // invoice 1 : N payments
+Ref: payments.recorded_by > profiles.id          // admin 1 : N payments
+Ref: maintenance_tickets.tenant_id > tenants.id
+Ref: maintenance_tickets.room_id > rooms.id
+Ref: room_utilities.room_id > rooms.id           // junction: rooms M:N utilities
+Ref: room_utilities.utility_id > utilities.id
+Appendix C: Seed Data Outline and .env.example
+Table	Sample rows (all mock)
+utilities	WiFi, Water, Electricity, Aircon, Laundry
+rooms	8 to 10 rooms: floors 1 to 3; single, double, quad and bedspace; rates PHP 2,500 to 6,000; one in maintenance
+room_utilities	Each room: WiFi and Water included; Aircon extra fee on selected rooms; Electricity extra fee
+profiles / tenants	1 admin, 5 to 6 mock tenants (Tenant 01 to 06) with fake phone numbers and emergency contacts
+leases	4 active, 1 ended, 1 pending
+invoices / payments	Two billing months; mix of paid, partial, unpaid and overdue
+maintenance_tickets	One of each status across categories
+
+# apps/tenant-portal/.env.example   (copy to .env.local, never commit real values)
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR-ANON-PUBLIC-KEY
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ 
+# apps/admin-console/.env.example
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR-ANON-PUBLIC-KEY
+NEXT_PUBLIC_SITE_URL=http://localhost:3001

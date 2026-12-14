@@ -1,0 +1,130 @@
+{
+  "profiles": [
+    {
+      "id": "11111111-1111-4111-8111-111111111101",
+      "fullName": "Arci Dormitelle Administrator",
+      "email": "rapisaken@gmail.com",
+      "phone": null,
+      "role": "admin",
+      "isActive": true,
+      "createdAt": "2026-12-14T07:24:53.709Z"
+    }
+  ],
+  "userRoles": {
+    "11111111-1111-4111-8111-111111111101": "admin"
+  },
+  "passwordHashes": {},
+  "passwordResetTokens": [],
+  "adminBootstrapped": false,
+  "settings": {
+    "businessName": "Arci Dormitelle",
+    "address": "",
+    "contactNumber": "",
+    "email": "",
+    "paymentInstructions": "Pay via Cash at the front desk, GCash, Maya, or Bank Transfer. Upload a clear receipt screenshot in the Payment tab after transferring.",
+    "dueDay": 5,
+    "houseRules": "1. Quiet hours are observed from 10:00 PM to 6:00 AM.\n2. Visitors are allowed in the common lobby from 8:00 AM to 8:00 PM only.\n3. No illegal substances, smoking, or unauthorized high-wattage appliances inside rooms.\n4. Keep shared bathrooms, hallways, and laundry areas clean after use.\n5. Monthly rent is due on the assigned due date; settle balances promptly.",
+    "heroPhotoUrl": null,
+    "updatedAt": "2026-12-14T06:19:38.374Z"
+  },
+  "dormitelles": [],
+  "tenants": [],
+  "applications": [],
+  "utilities": [
+    {
+      "id": "44444444-4444-4444-8444-444444444401",
+      "name": "Wi-Fi Internet",
+      "description": "Shared building fiber Wi-Fi connection",
+      "createdAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444402",
+      "name": "Water Supply",
+      "description": "24/7 clean water access",
+      "createdAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444403",
+      "name": "Electricity (Sub-metered)",
+      "description": "Billed based on actual room meter reading",
+      "createdAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444404",
+      "name": "Aircon Unit",
+      "description": "Split-type or window air-conditioning",
+      "createdAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "44444444-4444-4444-8444-444444444405",
+      "name": "Laundry Area",
+      "description": "Shared washing and drying space",
+      "createdAt": "2026-12-14T06:19:38.374Z"
+    }
+  ],
+  "rooms": [],
+  "roomUtilities": [],
+  "leases": [],
+  "occupancies": [],
+  "moveOutRequests": [],
+  "invoices": [],
+  "invoiceSeq": 1,
+  "receiptSeq": 1,
+  "electricityPeriods": [],
+  "rentRunLogs": [],
+  "payments": [],
+  "paymentAllocations": [],
+  "paymentProofs": [],
+  "paymentMethods": [
+    {
+      "id": "pm-gcash",
+      "code": "gcash",
+      "name": "GCash",
+      "accountName": "Arci Dormitelle",
+      "accountNumber": "",
+      "qrImageUrl": null,
+      "instructions": "1. Open your GCash app and scan the QR code or enter the mobile number.\n2. Enter your payment amount and confirm the transfer.\n3. Take a clear screenshot showing the Reference No., amount, and date.\n4. Upload the screenshot and enter your Reference No. in the \"I've paid\" form.",
+      "isActive": true,
+      "updatedAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "pm-maya",
+      "code": "maya",
+      "name": "Maya",
+      "accountName": "Arci Dormitelle",
+      "accountNumber": "",
+      "qrImageUrl": null,
+      "instructions": "1. Open the Maya app and send payment to the account number or QR above.\n2. Take a screenshot showing the Reference ID, amount, and date.\n3. Fill out the \"I've paid\" form and upload your screenshot.",
+      "isActive": true,
+      "updatedAt": "2026-12-14T06:19:38.374Z"
+    },
+    {
+      "id": "pm-bank",
+      "code": "bank_transfer",
+      "name": "Bank Transfer",
+      "accountName": "Arci Dormitelle",
+      "accountNumber": "",
+      "qrImageUrl": null,
+      "instructions": "1. Transfer via InstaPay or PESONet to the bank account shown above.\n2. Save or screenshot the confirmation slip showing the reference number.\n3. Submit the payment report so the administrator can verify and update your bills.",
+      "isActive": true,
+      "updatedAt": "2026-12-14T06:19:38.374Z"
+    }
+  ],
+  "auditLogs": [],
+  "tenantCredits": {},
+  "tenantCreditLedger": [],
+  "adminTwoFactor": {
+    "enabled": false,
+    "secret": "",
+    "pendingSecret": null
+  },
+  "announcements": [],
+  "tickets": [],
+  "inquiries": [],
+  "inquirySeq": 1,
+  "notifications": [],
+  "tenantNotifications": [],
+  "emailOutbox": [],
+  "tokenVersions": {},
+  "cleanedTestRentDataV1": true
+}
